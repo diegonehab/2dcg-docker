@@ -22,7 +22,7 @@ Now run the docker container as follows
                -v `pwd`:/home/$(id -u -n)/host \
                diegonehab/vg
 
-You should be dropped into Ubuntu 20.04 with everything installed, and a directory `/home/<USER>/host` that mirrors the contents of your local `absolute-path` directory.
+You should be dropped into Ubuntu 24.04 with everything installed, and a directory `/home/<USER>/host` that mirrors the contents of your local `absolute-path` directory.
 
 The following command will extract all archives and create links without the
 version numbers.

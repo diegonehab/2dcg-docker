@@ -1,6 +1,6 @@
-diff -Naur lua-5.3.6/Makefile luapp-5.3.6/Makefile
---- lua-5.3.6/Makefile	2016-12-20 14:26:08.000000000 -0200
-+++ luapp-5.3.6/Makefile	2020-04-23 23:04:13.000000000 -0300
+diff -Naur lua-5.3.6.orig/Makefile lua-5.3.6/Makefile
+--- lua-5.3.6.orig/Makefile	2020-07-13 19:38:27.000000000 +0100
++++ lua-5.3.6/Makefile	2025-09-15 15:06:17.538363754 +0100
 @@ -12,11 +12,11 @@
  # LUA_ROOT, LUA_LDIR, and LUA_CDIR in luaconf.h.
  INSTALL_TOP= /usr/local
@@ -39,9 +39,54 @@ diff -Naur lua-5.3.6/Makefile luapp-5.3.6/Makefile
  # Targets start here.
  all:	$(PLAT)
  
-diff -Naur lua-5.3.6/src/Makefile luapp-5.3.6/src/Makefile
---- lua-5.3.6/src/Makefile	2018-06-25 14:46:36.000000000 -0300
-+++ luapp-5.3.6/src/Makefile	2020-04-23 23:00:38.000000000 -0300
+diff -Naur lua-5.3.6.orig/src/luaconf.h lua-5.3.6/src/luaconf.h
+--- lua-5.3.6.orig/src/luaconf.h	2020-09-14 16:34:01.000000000 +0100
++++ lua-5.3.6/src/luaconf.h	2025-09-15 15:06:17.538363754 +0100
+@@ -185,9 +185,9 @@
+ ** In Windows, any exclamation mark ('!') in the path is replaced by the
+ ** path of the directory of the executable file of the current process.
+ */
+-#define LUA_LDIR	"!\\lua\\"
++#define LUA_LDIR	"!\\luapp\\"
+ #define LUA_CDIR	"!\\"
+-#define LUA_SHRDIR	"!\\..\\share\\lua\\" LUA_VDIR "\\"
++#define LUA_SHRDIR	"!\\..\\share\\luapp\\" LUA_VDIR "\\"
+ #define LUA_PATH_DEFAULT  \
+ 		LUA_LDIR"?.lua;"  LUA_LDIR"?\\init.lua;" \
+ 		LUA_CDIR"?.lua;"  LUA_CDIR"?\\init.lua;" \
+@@ -195,14 +195,14 @@
+ 		".\\?.lua;" ".\\?\\init.lua"
+ #define LUA_CPATH_DEFAULT \
+ 		LUA_CDIR"?.dll;" \
+-		LUA_CDIR"..\\lib\\lua\\" LUA_VDIR "\\?.dll;" \
++		LUA_CDIR"..\\lib\\luapp\\" LUA_VDIR "\\?.dll;" \
+ 		LUA_CDIR"loadall.dll;" ".\\?.dll"
+ 
+ #else			/* }{ */
+ 
+ #define LUA_ROOT	"/usr/local/"
+-#define LUA_LDIR	LUA_ROOT "share/lua/" LUA_VDIR "/"
+-#define LUA_CDIR	LUA_ROOT "lib/lua/" LUA_VDIR "/"
++#define LUA_LDIR	LUA_ROOT "share/luapp/" LUA_VDIR "/"
++#define LUA_CDIR	LUA_ROOT "lib/luapp/" LUA_VDIR "/"
+ #define LUA_PATH_DEFAULT  \
+ 		LUA_LDIR"?.lua;"  LUA_LDIR"?/init.lua;" \
+ 		LUA_CDIR"?.lua;"  LUA_CDIR"?/init.lua;" \
+diff -Naur lua-5.3.6.orig/src/lua.h lua-5.3.6/src/lua.h
+--- lua-5.3.6.orig/src/lua.h	2020-09-14 16:34:01.000000000 +0100
++++ lua-5.3.6/src/lua.h	2025-09-15 15:06:17.538363754 +0100
+@@ -20,7 +20,7 @@
+ #define LUA_VERSION_NUM		503
+ #define LUA_VERSION_RELEASE	"6"
+ 
+-#define LUA_VERSION	"Lua " LUA_VERSION_MAJOR "." LUA_VERSION_MINOR
++#define LUA_VERSION	"Lua for C++ " LUA_VERSION_MAJOR "." LUA_VERSION_MINOR
+ #define LUA_RELEASE	LUA_VERSION "." LUA_VERSION_RELEASE
+ #define LUA_COPYRIGHT	LUA_RELEASE "  Copyright (C) 1994-2020 Lua.org, PUC-Rio"
+ #define LUA_AUTHORS	"R. Ierusalimschy, L. H. de Figueiredo, W. Celes"
+diff -Naur lua-5.3.6.orig/src/Makefile lua-5.3.6/src/Makefile
+--- lua-5.3.6.orig/src/Makefile	2020-07-13 19:38:14.000000000 +0100
++++ lua-5.3.6/src/Makefile	2025-09-15 15:06:17.538363754 +0100
 @@ -6,6 +6,10 @@
  # Your platform. See PLATS for possible values.
  PLAT= none
@@ -75,67 +120,3 @@ diff -Naur lua-5.3.6/src/Makefile luapp-5.3.6/src/Makefile
  LUAC_O=	luac.o
  
  ALL_O= $(BASE_O) $(LUA_O) $(LUAC_O)
-diff -Naur lua-5.3.6/src/lua.c luapp-5.3.6/src/lua.c
---- lua-5.3.6/src/lua.c	2017-04-19 14:29:57.000000000 -0300
-+++ luapp-5.3.6/src/lua.c	2019-08-27 14:02:10.000000000 -0300
-@@ -13,6 +13,7 @@
- #include <stdio.h>
- #include <stdlib.h>
- #include <string.h>
-+#include <omp.h>
- 
- #include "lua.h"
- 
-@@ -596,6 +597,7 @@
- int main (int argc, char **argv) {
-   int status, result;
-   lua_State *L = luaL_newstate();  /* create state */
-+  omp_get_thread_num();
-   if (L == NULL) {
-     l_message(argv[0], "cannot create state: not enough memory");
-     return EXIT_FAILURE;
-diff -Naur lua-5.3.6/src/lua.h luapp-5.3.6/src/lua.h
---- lua-5.3.6/src/lua.h	2018-06-13 13:58:17.000000000 -0300
-+++ luapp-5.3.6/src/lua.h	2018-11-19 23:16:10.000000000 -0200
-@@ -20,7 +20,7 @@
- #define LUA_VERSION_NUM		503
- #define LUA_VERSION_RELEASE	"6"
- 
--#define LUA_VERSION	"Lua " LUA_VERSION_MAJOR "." LUA_VERSION_MINOR
-+#define LUA_VERSION	"Lua for C++ " LUA_VERSION_MAJOR "." LUA_VERSION_MINOR
- #define LUA_RELEASE	LUA_VERSION "." LUA_VERSION_RELEASE
- #define LUA_COPYRIGHT	LUA_RELEASE "  Copyright (C) 1994-2020 Lua.org, PUC-Rio"
- #define LUA_AUTHORS	"R. Ierusalimschy, L. H. de Figueiredo, W. Celes"
-diff -Naur lua-5.3.6/src/luaconf.h luapp-5.3.6/src/luaconf.h
---- lua-5.3.6/src/luaconf.h	2017-04-19 14:29:57.000000000 -0300
-+++ luapp-5.3.6/src/luaconf.h	2018-11-20 00:08:40.000000000 -0200
-@@ -185,9 +185,9 @@
- ** In Windows, any exclamation mark ('!') in the path is replaced by the
- ** path of the directory of the executable file of the current process.
- */
--#define LUA_LDIR	"!\\lua\\"
-+#define LUA_LDIR	"!\\luapp\\"
- #define LUA_CDIR	"!\\"
--#define LUA_SHRDIR	"!\\..\\share\\lua\\" LUA_VDIR "\\"
-+#define LUA_SHRDIR	"!\\..\\share\\luapp\\" LUA_VDIR "\\"
- #define LUA_PATH_DEFAULT  \
- 		LUA_LDIR"?.lua;"  LUA_LDIR"?\\init.lua;" \
- 		LUA_CDIR"?.lua;"  LUA_CDIR"?\\init.lua;" \
-@@ -195,14 +195,14 @@
- 		".\\?.lua;" ".\\?\\init.lua"
- #define LUA_CPATH_DEFAULT \
- 		LUA_CDIR"?.dll;" \
--		LUA_CDIR"..\\lib\\lua\\" LUA_VDIR "\\?.dll;" \
-+		LUA_CDIR"..\\lib\\luapp\\" LUA_VDIR "\\?.dll;" \
- 		LUA_CDIR"loadall.dll;" ".\\?.dll"
- 
- #else			/* }{ */
- 
- #define LUA_ROOT	"/usr/local/"
--#define LUA_LDIR	LUA_ROOT "share/lua/" LUA_VDIR "/"
--#define LUA_CDIR	LUA_ROOT "lib/lua/" LUA_VDIR "/"
-+#define LUA_LDIR	LUA_ROOT "share/luapp/" LUA_VDIR "/"
-+#define LUA_CDIR	LUA_ROOT "lib/luapp/" LUA_VDIR "/"
- #define LUA_PATH_DEFAULT  \
- 		LUA_LDIR"?.lua;"  LUA_LDIR"?/init.lua;" \
- 		LUA_CDIR"?.lua;"  LUA_CDIR"?/init.lua;" \

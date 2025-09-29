@@ -8,5 +8,5 @@ Description: Skia stroker
 Version: 1.0
 Libs: -L${libdir}/skia -lskia -lpathkit -lpthread -ldl
 Libs.private:
-Requires: freetype2, fontconfig, libjpeg, libpng16, gl, libwebp, libwebpdemux, libwebpmux
-Cflags: -I${includedir} -I${includedir}/include -I${includedir}/include/core -I${includedir}/include/config -I${includedir}/include/effects -I${includedir}/include/gpu
+Requires: freetype2, fontconfig, libjpeg, libpng16, libwebp, libwebpdemux, libwebpmux
+Cflags: -I${includedir} -I${includedir}/include -I${includedir}/include/core -I${includedir}/include/config -I${includedir}/modules/skcms -I${includedir}/include/effects -I${includedir}/include/gpu

@@ -1,12 +1,11 @@
 prefix=/usr/local
-exec_prefix=${prefix}
-libdir=${exec_prefix}/lib
 includedir=${prefix}/include/strokers
+libdir=${prefix}/lib/x86_64-linux-gnu
 
 Name: cairo-stroker
 Description: Hack to expose Cairo's strokers
-Version: 1.17.2
+Version: 1.18.4
 
 Libs: -L${libdir} -lcairo-stroker
-Requires: cairo-stroker-pixman-1 >= 0.36
-Cflags: -D_REENTRANT -DHAVE_CONFIG_H -Wno-attributes -Wno-unused-result -I${includedir}/cairo
+Requires: cairo-stroker-pixman-1 >=  0.40.0
+Cflags: -D_REENTRANT -DHAVE_CONFIG_H -I${includedir}/cairo

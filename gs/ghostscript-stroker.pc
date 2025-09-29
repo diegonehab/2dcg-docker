@@ -5,7 +5,8 @@ includedir=${prefix}/include/strokers/ghostscript
 
 Name: Ghostscript
 Description: Ghostscript stroker
-Version: 9.26
+Version: 10.06.0
 Libs: -L${libdir} -lghostscript-stroker -lm
+Requires: libjpeg
 Libs.private:
 Cflags: -DHAVE_STDINT_H -Dstdio__INCLUDED -I${includedir} -I${includedir}/base

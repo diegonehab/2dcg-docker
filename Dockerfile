@@ -1,6 +1,4 @@
-FROM ubuntu:20.04 as builder
-
-MAINTAINER Diego Nehab <diego.nehab@gmail.com>
+FROM ubuntu:24.04 AS builder
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -11,32 +9,41 @@ RUN \
     apt-get install --no-install-recommends -y \
         build-essential \
         ca-certificates \
+        clang-19 \
         curl \
         git \
         gnupg2 \
         libb64-dev \
         libboost-dev \
         libcairo2-dev \
+		libdouble-conversion-dev \
         libfreetype6-dev \
+		libgsl-dev \
+        libgsl-dev \
         libharfbuzz-dev \
         libicu-dev \
-        libpng-dev \
-        libgsl-dev \
+        libjpeg-turbo8-dev \
         liblapacke-dev \
+        libpng-dev \
         libreadline-dev \
+        libwebp-dev \
+        mesa-common-dev \
+		meson \
         pkg-config \
-        unzip \
+        python3 \
         subversion \
-        libwebp-dev clang-9 libjpeg-turbo8-dev python mesa-common-dev \
+        unzip \
         vim \
         wget \
         zlib1g-dev \
     && \
     rm -rf /var/lib/apt/lists/*
 
-RUN update-alternatives --install /usr/bin/clang++ clang++ /usr/bin/clang++-9 100 && \
-    update-alternatives --install /usr/bin/clang clang /usr/bin/clang-9 100
+RUN update-alternatives --install /usr/bin/clang++ clang++ /usr/bin/clang++-19 100 && \
+    update-alternatives --install /usr/bin/clang clang /usr/bin/clang-19 100
 
+# So pkg-config finds the base64 library
+# ----------------------------------------------------
 COPY b64.pc /usr/local/lib/pkgconfig/
 
 # Install Lua 5.3.6 compiled for C++
@@ -50,24 +57,11 @@ RUN \
     tar -zxvf lua-5.3.6.tar.gz && \
     cd /root/lua-5.3.6 && \
     patch -p1 < ../luapp.patch && \
-    make -j$(nproc) CC=g++ MYCFLAGS="-x c++ -fopenmp" MYLIBS="-lgomp" linux && \
+    make -j$(nproc) CC=g++ MYCFLAGS="-x c++" linux && \
     make install && \
     cd /root && \
     ln -s /usr/local/bin/luapp5.3 /usr/local/bin/luapp && \
     \rm -rf /root/lua-5.3.6
-
-# Install MoonJit compiled for C++
-# ----------------------------------------------------
-RUN \
-    cd /root && \
-    wget https://github.com/moonjit/moonjit/archive/2.2.0.tar.gz && \
-    tar -zxvf 2.2.0.tar.gz && \
-    cd moonjit-2.2.0 && \
-    make -j$(nproc) && \
-    make install && \
-    cd /root && \
-    \rm -rf moonjit-2.2.0
-
 
 # Install antigrain stroker
 # ----------------------------------------------------
@@ -76,9 +70,7 @@ COPY agg/agg.patch /root
 
 RUN \
     cd /root && \
-    svn checkout -r134 https://svn.code.sf.net/p/agg/svn/ agg && \
-    mv agg/agg-web/agg-2.5.tar.gz . && \
-    \rm -rf agg && \
+    svn export -r134 https://svn.code.sf.net/p/agg/svn/agg-web/agg-2.5.tar.gz agg-2.5.tar.gz && \
     tar -zxvf agg-2.5.tar.gz && \
     cd agg-2.5 && \
     patch -p1 < ../agg.patch && \
@@ -87,51 +79,8 @@ RUN \
     mkdir -p /usr/local/lib/pkgconfig && \
     cp -r include/* /usr/local/include/strokers/agg2 && \
     cp src/libagg.a /usr/local/lib/libagg-stroker.a && \
-    cd .. && \
-    \rm -rf agg-2.5 && \
-    \rm -rf agg-2.5.tar.gz
-
-# Install cairo stroker
-# ----------------------------------------------------
-COPY cairo/cairo-stroker.pc /usr/local/lib/pkgconfig
-COPY cairo/cairo-traps.patch /root
-COPY cairo/cairo-polygon.patch /root
-COPY cairo/cairo-tristrip.patch /root
-
-RUN \
-    cd /root && \
-    wget http://cairographics.org/snapshots/cairo-1.17.2.tar.xz && \
-    tar -Jxvf cairo-1.17.2.tar.xz && \
-    cd cairo-1.17.2/src && \
-    patch < ../../cairo-traps.patch && \
-    patch < ../../cairo-polygon.patch && \
-    patch -p2 < ../../cairo-tristrip.patch && \
-    cd .. && \
-    wget https://www.cairographics.org/releases/pixman-0.38.0.tar.gz && \
-    tar -zxvf pixman-0.38.0.tar.gz && \
-    cd pixman-0.38.0 && \
-    ./configure -enable-shared=no --enable-gtk=no --enable-libpng=no --with-pic=yes && \
-    make -j$(nproc) && \
-    make install && \
-    mv /usr/local/lib/pkgconfig/pixman-1.pc /usr/local/lib/pkgconfig/cairo-stroker-pixman-1.pc && \
-    cd .. && \
-    pixman_CFLAGS="$(pkg-config --cflags cairo-stroker-pixman-1)" pixman_LIBS="$(pkg-config --libs cairo-stroker-pixman-1)" ./configure --enable-xlib=no --enable-xlib-xrender=no --enable-xcb=no --enable-xlib-xcb=no --enable-xcb-shm=no --enable-qt=no --enable-png=no --enable-gl=no --enable-cogl=no --enable-ft=no --enable-fc=no --enable-ps=no --enable-pdf=no --enable-svg=no --enable-glx=no --enable-pthread=yes --enable-gobject=no --disable-valgrind --enable-script=no --enable-interpreter=no --enable-trace=no --with-pic=yes && \
-    make -j$(nproc) && \
-    \rm -rf /usr/local/include/cairo && \
-    make install && \
-    \rm -f /usr/local/lib/libcairo-* && \
-    \rm -f /usr/local/lib/libcairo*so* && \
-    \rm -rf /usr/local/lib/cairo && \
-    \rm -rf /usr/local/lib/pkgconfig/cairo.pc && \
-    mv /usr/local/lib/libcairo.a /usr/local/lib/libcairo-stroker.a && \
-    mv /usr/local/lib/libcairo.la /usr/local/lib/libcairo-stroker.la && \
-    cp src/cairoint.h /usr/local/include/cairo && \
-    cp src/cairo*private.h /usr/local/include/cairo && \
-    cp config.h /usr/local/include/cairo && \
-    mv /usr/local/include/cairo /usr/local/include/strokers && \
-    cd .. && \
-    \rm -rf cairo-1.17.2 && \
-    \rm -rf cairo-1.17.2.tar.xz
+    \rm -rf /root/agg-2.5 && \
+    \rm -rf /root/agg-2.5.tar.gz
 
 # Install ghostscript stroker
 # ----------------------------------------------------
@@ -140,25 +89,23 @@ COPY gs/ghostscript.patch /root
 
 RUN \
     cd /root && \
-    wget https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/download/gs926/ghostscript-9.26.tar.gz && \
-    tar -zxvf ghostscript-9.26.tar.gz && \
-    patch -p0 < ghostscript.patch && \
-    cd ghostscript-9.26 && \
-    CXXFLAGS=-fpic CFLAGS=-fpic ./configure --disable-openjpeg --with-drivers=PS --disable-fontconfig --disable-compile-inits --disable-contrib --disable-threading --disable-dbus --disable-freetype --disable-cups --disable-gtk --without-libidn --with-libiconv=no --without-libtiff --without-pdftoraster --without-ijs  --without-luratech --without-jbig2dec && \
-    make -j$(nproc) && \
-    cd obj && \
-    \rm -f inobtokn.o inouparm.o gsiodevs.o && \
-    \rm -f libghostscript-stroker.a && \
-    ar rcu libghostscript-stroker.a *.o && \
-    cp libghostscript-stroker.a /usr/local/lib && \
-    cd .. && \
-    \rm -rf /usr/local/include/strokers/ghostscript && \
-    mkdir -p /usr/local/include/strokers/ghostscript/base && \
-    cp base/*.h /usr/local/include/strokers/ghostscript/base && \
-    cp obj/arch.h /usr/local/include/strokers/ghostscript && \
-    cd .. && \
-    \rm -rf ghostscript-9.26 && \
-	\rm -rf ghostscript-9.26.tar.xz
+    wget https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/download/gs10060/ghostscript-10.06.0.tar.gz && \
+    tar -zxvf ghostscript-10.06.0.tar.gz && \
+    cd ghostscript-10.06.0 && \
+    patch -p1 < ../ghostscript.patch && \
+    \rm -rf jpeg && \
+    CXXFLAGS="-fPIC" CFLAGS="-fPIC" ./configure --with-drivers=PS --disable-fontconfig --disable-compile-inits --disable-contrib --disable-threading --disable-dbus --disable-cups --disable-gtk --without-libidn --without-libpaper --with-libiconv=no --without-libtiff --without-pdftoraster --without-ijs --without-urf --without-so --without-tesseract --without-x --without-jbig2dec --with-pdf=no --disable-openjpeg && \
+	make -j$(nproc) so-only && \
+	cd soobj && \
+	\rm -f inobtokn.o inouparm.o gsiodevs.o && \
+	ar rcu libghostscript-stroker.a *.o && \
+	cp libghostscript-stroker.a /usr/local/lib && \
+	cd .. && \
+	mkdir -p /usr/local/include/strokers/ghostscript/base && \
+	cp base/*.h /usr/local/include/strokers/ghostscript/base && \
+	cp soobj/arch.h /usr/local/include/strokers/ghostscript && \
+    \rm -rf /root/ghostscript-10.06.0 && \
+	\rm -rf /root/ghostscript-10.06.0.tar.gz
 
 # Install livarot (Inkscape) stroker
 # ----------------------------------------------------
@@ -168,25 +115,21 @@ COPY livarot/livarot-stroker.pc /usr/local/lib/pkgconfig
 
 RUN \
     cd /root && \
-    wget https://media.inkscape.org/dl/resources/file/inkscape-0.92.4.tar.bz2 && \
-    tar -jxvf inkscape-0.92.4.tar.bz2 && \
-    patch -p0 < livarot.patch && \
-    cd inkscape-0.92.4 && \
-    touch src/config.h && \
-    make -j$(nproc) -f ../makefile.livarot && \
-    cp liblivarot-stroker.a /usr/local/lib && \
-    \rm -rf /usr/local/include/strokers/livarot && \
-    mkdir -p /usr/local/include/strokers/livarot && \
-    mkdir -p /usr/local/include/strokers/livarot/livarot && \
-    cp src/livarot/*.h /usr/local/include/strokers/livarot/livarot && \
-    mkdir -p /usr/local/include/strokers/livarot/helper && \
-    cp src/helper/*.h /usr/local/include/strokers/livarot/helper && \
-    mkdir -p /usr/local/include/strokers/livarot/2geom && \
-    cp src/2geom/*.h /usr/local/include/strokers/livarot/2geom && \
-    touch /usr/local/include/strokers/livarot/config.h && \
-    cd .. && \
-    \rm -rf inkscape-0.92.4 && \
-    \rm -rf inkscape-0.92.4.tar.bz2
+	wget https://media.inkscape.org/dl/resources/file/inkscape-1.4.2.tar.xz && \
+	tar -Jxvf inkscape-1.4.2.tar.xz && \
+	patch -p0 < livarot.patch && \
+	cd inkscape-1.4.2_2025-05-08_ebf0e940d0 && \
+	touch src/config.h && \
+	make -j$(nproc) -f ../makefile.livarot && \
+	cp liblivarot-stroker.a /usr/local/lib && \
+	mkdir -p /usr/local/include/strokers/livarot && \
+	mkdir -p /usr/local/include/strokers/livarot/livarot && \
+	cp src/livarot/*.h /usr/local/include/strokers/livarot/livarot && \
+	mkdir -p /usr/local/include/strokers/livarot/2geom && \
+	cp src/3rdparty/2geom/include/2geom/*.h /usr/local/include/strokers/livarot/2geom && \
+	touch /usr/local/include/strokers/livarot/config.h && \
+    \rm -rf /root/inkscape-0.1.4.2_2025-05-08_ebf0e940d0 && \
+    \rm -rf /root/inkscape-1.4.2.tar.xz
 
 # Install mupdf stroker
 # ----------------------------------------------------
@@ -195,20 +138,56 @@ COPY mupdf/mupdf.patch /root
 
 RUN \
     cd /root && \
-    wget https://mupdf.com/downloads/archive/mupdf-1.14.0-source.tar.xz && \
-    tar -Jxvf mupdf-1.14.0-source.tar.xz && \
-    patch -p0 < mupdf.patch && \
-    cd mupdf-1.14.0-source && \
-    HAVE_GLFW=no HAVE_X11=no XCFLAGS="-fPIC -DNO_ICC" verbose=yes make libs && \
-    cp build/release/libmupdf.a /usr/local/lib/libmupdf-stroker.a && \
-    cp build/release/libmupdf-third.a /usr/local/lib && \
-    \rm -rf /usr/local/include/strokers/mupdf && \
-    cp -r include/mupdf /usr/local/include/strokers && \
-    mkdir -p /usr/local/include/strokers/mupdf/private/fitz && \
-    cp source/fitz/*.h /usr/local/include/strokers/mupdf/private/fitz/ && \
-    cd .. && \
-    \rm -rf mupdf-1.14.0-source && \
-    \rm -rf mupdf-1.14.0-source.tar.xz
+	wget https://mupdf.com/downloads/archive/mupdf-1.26.8-source.tar.gz && \
+	tar -zxvf mupdf-1.26.8-source.tar.gz && \
+	patch -p0 < mupdf.patch && \
+	cd mupdf-1.26.8-source && \
+	HAVE_GLFW=no HAVE_X11=no USE_BROTLI=no USE_HARFBUZZ=no USE_GUMBO=no USE_EXTRACT=no USE_TESSERACT=no USE_LIBARCHIVE=no USE_ZXINGCPP=no XCFLAGS="-fPIC -DNO_ICC" verbose=yes \make libs && \
+	cp build/release/libmupdf.a /usr/local/lib/libmupdf-stroker.a && \
+	cp build/release/libmupdf-third.a /usr/local/lib && \
+	cp -r include/mupdf /usr/local/include/strokers && \
+	mkdir -p /usr/local/include/strokers/mupdf/private/fitz && \
+	cp source/fitz/*.h /usr/local/include/strokers/mupdf/private/fitz/ && \
+    \rm -rf /root/mupdf-1.26.8-source && \
+    \rm -rf /root/mupdf-1.26.8-source.tar.gz
+
+# Install cairo stroker
+# ----------------------------------------------------
+COPY cairo/cairo-stroker.pc /usr/local/lib/pkgconfig
+COPY cairo/cairo-traps.patch /root
+COPY cairo/cairo-polygon.patch /root
+
+RUN \
+	TRIPLET=$(dpkg-architecture -qDEB_HOST_MULTIARCH) && \
+    cd /root && \
+	wget https://www.cairographics.org/releases/cairo-1.18.4.tar.xz && \
+	tar -Jxvf cairo-1.18.4.tar.xz && \
+	cd cairo-1.18.4/src && \
+	patch < ../../cairo-traps.patch && \
+	patch < ../../cairo-polygon.patch && \
+	cd .. && \
+	wget https://www.cairographics.org/releases/pixman-0.46.4.tar.xz && \
+	tar -Jxvf pixman-0.46.4.tar.xz && \
+	cd pixman-0.46.4 && \
+	meson setup build -Ddefault_library=static -Dgtk=disabled -Dbuildtype=release -Dstrip=true -Ddebug=false -Db_staticpic=true -Ddemos=disabled -Dgnuplot=false -Dgtk=disabled -Dlibpng=disabled -Dopenmp=disabled && \
+	ninja -C build && \
+	ninja -C build install && \
+	mkdir /usr/local/lib/pkgconfig/cairo-stroker-pixman-1 && \
+	mv /usr/local/lib/$TRIPLET/pkgconfig/pixman-1.pc  /usr/local/lib/pkgconfig/cairo-stroker-pixman-1 && \
+	cd .. && \
+ 	PKG_CONFIG_PATH=/usr/local/lib/pkgconfig/cairo-stroker-pixman-1:$PKG_CONFIG_PATH meson setup build -Ddefault_library=static -Dbuildtype=release -Db_staticpic=true -Dstrip=true  -Dfontconfig=disabled -Dfreetype=disabled -Dglib=disabled -Dlzo=disabled -Dpng=disabled -Dspectre=disabled -Dtee=disabled -Dtests=disabled -Dxcb=disabled -Dxlib=disabled -Dzlib=disabled && \
+ 	ninja -C build && \
+ 	ninja -C build install && \
+ 	mv /usr/local/lib/$TRIPLET/libcairo.a  /usr/local/lib/$TRIPLET/libcairo-stroker.a && \
+ 	cp src/cairoint.h /usr/local/include/cairo && \
+ 	cp src/cairo-ctype-inline.h /usr/local/include/cairo && \
+ 	cp src/cairo*private.h /usr/local/include/cairo && \
+ 	cp build/config.h /usr/local/include/cairo && \
+ 	mv /usr/local/lib/pkgconfig/cairo-stroker-pixman-1/pixman-1.pc /usr/local/lib/$TRIPLET/pkgconfig/cairo-stroker-pixman-1.pc && \
+ 	rm /usr/local/lib/$TRIPLET/pkgconfig/cairo.pc && \
+ 	mv /usr/local/include/cairo /usr/local/include/strokers && \
+    \rm -rf /root/cairo-1.18.4 && \
+    \rm -rf /root/cairo-1.18.4.tar.xz
 
 # Install skia
 # ----------------------------------------------------
@@ -216,24 +195,25 @@ COPY skia/skia.pc /usr/local/lib/pkgconfig
 
 RUN \
     cd /root && \
-    git clone --depth 1 'https://chromium.googlesource.com/chromium/tools/depot_tools.git' && \
-    export PATH="${PWD}/depot_tools:${PATH}" && \
-    git clone --single-branch --branch 'canvaskit/0.34.0' --depth 1 https://skia.googlesource.com/skia.git && \
-    cd skia && \
-    python tools/git-sync-deps && \
-    bin/gn gen out/Static --args='is_official_build=true skia_use_system_harfbuzz=false cc="clang-9" cxx="clang++-9"' && \
-    ninja -C out/Static && \
-    mkdir /usr/local/include/skia && \
-    cp -r include /usr/local/include/skia && \
-    mkdir -p /usr/local/include/skia/third_party/skcms && \
-    cp third_party/skcms/*.h /usr/local/include/skia/third_party/skcms && \
-    mkdir /usr/local/lib/skia && \
-    cp out/Static/*.a /usr/local/lib/skia && \
-    cd .. && \
-    \rm -rf skia && \
-    \rm -rf depot_tools
+	git clone --depth 1 'https://chromium.googlesource.com/chromium/tools/depot_tools.git' && \
+	export PATH="${PWD}/depot_tools:${PATH}" && \
+	git clone https://skia.googlesource.com/skia.git && \
+	cd skia && \
+    git checkout bb3b6bd4be0dd757165a5723e1794f7ad2211d49 && \
+	python3 tools/git-sync-deps && \
+	bin/gn gen out/Static --args='is_official_build=true cc="clang-19" cxx="clang++-19"' && \
+	ninja -C out/Static && \
+	mkdir /usr/local/include/skia && \
+	cp -r include /usr/local/include/skia && \
+	mkdir -p /usr/local/include/skia/modules/skcms/src && \
+	cp modules/skcms/*.h /usr/local/include/skia/modules/skcms && \
+	cp modules/skcms/src/*.h /usr/local/include/skia/modules/skcms/src && \
+	mkdir /usr/local/lib/skia && \
+	cp out/Static/*.a /usr/local/lib/skia && \
+    \rm -rf /root/skia && \
+    \rm -rf /root/depot_tools
 
-FROM ubuntu:20.04
+FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -250,17 +230,21 @@ RUN \
         libboost-dev \
         libcairo2-dev \
         libfreetype6-dev \
-        libharfbuzz-dev \
-        libicu-dev \
-        libpng-dev \
         libgsl-dev \
+        libharfbuzz-dev \
+        libhyphen-dev \
+        libicu-dev \
+        libjpeg-turbo8-dev \
         liblapacke-dev \
+        libpng-dev \
         libreadline-dev \
-        qt5-default \
+        libwebp-dev \
         pkg-config \
+        qt5-qmake \
+        qtbase5-dev \
+        qtbase5-dev-tools \
+        qtchooser \
         unzip \
-        subversion \
-        libwebp-dev libjpeg-turbo8-dev mesa-common-dev \
         vim \
         wget \
         zlib1g-dev \
@@ -273,17 +257,16 @@ COPY --from=builder /usr/local/ /usr/local
 # ----------------------------------------------------
 RUN \
     cd /root && \
-    wget https://github.com/vectorclass/version2/archive/refs/tags/v2.01.04.tar.gz && \
-    tar -zxvf v2.01.04.tar.gz && \
-    mv version2-2.01.04 /usr/local/include/vcl && \
-    \rm -rf v2.01.04.tar.gz
+    wget https://github.com/vectorclass/version2/archive/refs/tags/v2.02.01.tar.gz && \
+    tar -zxvf v2.02.01.tar.gz && \
+    mv version2-2.02.01 /usr/local/include/vcl && \
+    \rm -rf v2.02.01.tar.gz
 
 # Install workaround to run as current user
 # ----------------------------------------------------
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 
 RUN \
-
     chmod +x /usr/local/bin/entrypoint.sh
 
 RUN \
