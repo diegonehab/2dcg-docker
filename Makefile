@@ -1,9 +1,11 @@
 .PHONY: build push run share
 
-IMG:=diegonehab/vg
+TARGET:=linux
+IMG:=diegonehab/vg-$(TARGET)
+IMG_FILE:=$(TARGET).Dockerfile
 
 build:
-	docker build -t $(IMG) .
+	docker build -t $(IMG) -f $(IMG_FILE) .
 
 push: build
 	docker push $(IMG)
